@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>个人财务多维看板</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --expense: #ef4444;
+      --income: #10b981;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .brand h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand .subtitle { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .period-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .seg {
+      display: inline-flex;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      box-shadow: var(--shadow);
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--muted);
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+    .seg button.active { background: var(--primary); color: #fff; }
+    .nav-date {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px 8px;
+      box-shadow: var(--shadow);
+    }
+    .nav-date button {
+      border: none;
+      background: #f3f4f6;
+      border-radius: 6px;
+      padding: 4px 9px;
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .nav-date button:hover { background: #e5e7eb; }
+    .nav-date input[type="date"] {
+      border: none;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text);
+      background: transparent;
+      outline: none;
+    }
+
+    .workbench-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .btn-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: all 0.15s;
+    }
+    .btn-action:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-action.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-action.primary:hover { opacity: 0.92; color: #fff; }
+    .btn-action:disabled { opacity: 0.6; cursor: wait; }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--card);
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+      align-items: center;
+    }
+    .filters select, .filters input {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+    .filters input { flex: 1; min-width: 160px; }
+    .btn-reset {
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-reset:hover { background: #f3f4f6; color: var(--text); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { .kpi-grid { grid-template-columns: 1fr; } }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .kpi .label { font-size: 13px; color: var(--muted); }
+    .kpi .val { font-size: 26px; font-weight: 700; margin: 6px 0 4px; letter-spacing: -0.02em; }
+    .kpi .meta { font-size: 12px; color: var(--muted); }
+    .kpi.expense .val { color: var(--expense); }
+    .kpi.income .val { color: var(--income); }
+    .kpi.net .val { color: var(--primary); }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 15px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .card h2 span.hint { font-size: 12px; font-weight: 400; color: var(--muted); }
+
+    .donut-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+    .donut-svg { width: 170px; height: 170px; flex-shrink: 0; }
+    .legend { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 8px; }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      padding: 4px 6px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .legend-item:hover { background: #f3f4f6; }
+    .legend-left { display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+    .bar-list { display: flex; flex-direction: column; gap: 11px; }
+    .bar-row .bar-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+    .bar-track { height: 8px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+
+    .trend-wrap { width: 100%; overflow-x: auto; }
+    .trend-svg { width: 100%; min-width: 460px; height: 220px; display: block; }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--primary-soft); color: var(--primary); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; }
+    th { color: var(--muted); font-weight: 500; font-size: 12px; }
+    td.desc-cell { white-space: normal; max-width: 260px; color: var(--muted); font-size: 12px; }
+    .amt-exp { color: var(--expense); font-weight: 600; }
+    .amt-inc { color: var(--income); font-weight: 600; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+      background: #f3f4f6;
+      color: #374151;
+    }
+    .badge.est { background: #fef3c7; color: #92400e; }
+    .badge.actual { background: #d1fae5; color: #065f46; }
+    .badge.dedup { background: #e0e7ff; color: #3730a3; }
+    .badge.refund { background: #fce7f3; color: #9d174d; }
+    .empty { text-align: center; color: var(--muted); padding: 28px 12px; font-size: 13px; }
+
+    /* Modal & Toast */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      width: min(440px, 100%);
+      padding: 22px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.2);
+    }
+    .modal h3 { margin: 0 0 14px; font-size: 17px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .form-field.full { grid-column: 1 / -1; }
+    .form-field label { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .form-field input, .form-field select {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #111827;
+      color: #fff;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: all 0.2s;
+      z-index: 2000;
+      max-width: min(420px, 90vw);
+    }
+    .readonly-banner {
+      display: none;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 13px;
+      margin-bottom: 14px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .share-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 10px;
+      font-size: 12px;
+      word-break: break-all;
+    }
+    .btn-danger {
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: #b91c1c;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn-danger:hover { background: #fee2e2; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1 id="pageTitle">个人财务多维看板</h1>
+        <div class="subtitle" id="dateRangeLabel">加载中...</div>
+      </div>
+      <div class="period-bar">
+        <div class="seg" id="periodSeg">
+          <button data-period="daily">日</button>
+          <button data-period="weekly">周</button>
+          <button data-period="monthly" class="active">月</button>
+          <button data-period="all">全部</button>
+        </div>
+        <div class="nav-date" id="dateNav">
+          <button id="prevBtn" title="上一周期">◀</button>
+          <input type="date" id="dateInput" />
+          <button id="nextBtn" title="下一周期">▶</button>
+          <button id="todayBtn">今天</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="readonly-banner" id="readonlyBanner">
+      <span id="readonlyText">👁️ 只读分享视图（无法修改账本）</span>
+    </div>
+
+    <div class="workbench-bar" id="workbenchBar">
+      <button class="btn-action primary" id="btnManual">➕ 手动补记一笔</button>
+      <button class="btn-action" id="btnImport">📤 导入账单 (CSV/XLSX/PDF)</button>
+      <button class="btn-action" id="btnSyncMail">🔄 立即同步邮箱账单</button>
+      <button class="btn-action" id="btnShare">🔗 限时分享给别人</button>
+      <button class="btn-action" id="btnRefresh">⚡ 刷新数据</button>
+    </div>
+
+    <div class="filters">
+      <select id="accountFilter"><option value="">全部渠道</option></select>
+      <select id="directionFilter">
+        <option value="">全部收支</option>
+        <option value="expense">仅看支出</option>
+        <option value="income">仅看收入</option>
+      </select>
+      <select id="categoryFilter"><option value="">全部分类</option></select>
+      <input type="text" id="searchInput" placeholder="搜索商户、商品、备注..." />
+      <button class="btn-reset" id="resetBtn">重置筛选</button>
+    </div>
+
+    <section class="kpi-grid">
+      <div class="kpi expense">
+        <div class="label">总支出</div>
+        <div class="val" id="kpiExpense">¥0.00</div>
+        <div class="meta" id="kpiExpenseMeta">0 笔</div>
+      </div>
+      <div class="kpi income">
+        <div class="label">总收入</div>
+        <div class="val" id="kpiIncome">¥0.00</div>
+        <div class="meta" id="kpiIncomeMeta">0 笔</div>
+      </div>
+      <div class="kpi net">
+        <div class="label">净结余</div>
+        <div class="val" id="kpiNet">¥0.00</div>
+        <div class="meta" id="kpiNetMeta">收入 - 支出</div>
+      </div>
+      <div class="kpi">
+        <div class="label">智能去重与退款抵消</div>
+        <div class="val" id="kpiSmart">0</div>
+        <div class="meta" id="kpiSmartMeta">跨渠道去重 0 · 全额退款隐藏 0</div>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 16px;">
+      <h2>
+        每日收支趋势
+        <span class="hint">红色：支出　绿色：收入</span>
+      </h2>
+      <div class="trend-wrap" id="trendContainer"></div>
+    </section>
+
+    <section class="charts-grid">
+      <div class="card">
+        <h2>
+          支出都花在哪了（分类分布）
+          <span class="hint">点击分类可筛选下方明细</span>
+        </h2>
+        <div id="expenseCatContainer"></div>
+      </div>
+      <div class="card">
+        <h2>
+          支付渠道分布 & 收入来源
+          <span class="hint">绑卡消费已去重不重复计算</span>
+        </h2>
+        <div id="channelContainer"></div>
+        <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
+        <div style="font-size:13px;font-weight:600;margin-bottom:10px;">收入来源分布</div>
+        <div id="incomeCatContainer"></div>
+      </div>
+    </section>
+
+    <section class="card" id="fxSection" style="margin-bottom: 16px; display: none;">
+      <h2>
+        Visa / 外币消费折算明细
+        <span class="hint">官方账单到达后自动由估算汇率校准为实入账人民币</span>
+      </h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>时间</th><th>商户</th><th>原币金额</th><th>折合人民币</th><th>汇率</th><th>状态</th>
+            </tr>
+          </thead>
+          <tbody id="fxBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="transactions" id="tabTx">有效收支明细 (0)</button>
+        <button class="tab-btn" data-tab="internal" id="tabInternal">内部转账 / 还款 (0)</button>
+        <button class="tab-btn" data-tab="excluded" id="tabExcluded">已去重 / 全额退款抵消 (0)</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>时间</th><th>商户</th><th>分类</th><th>支付渠道</th><th>金额 (CNY)</th><th>说明 / 状态</th>
+            </tr>
+          </thead>
+          <tbody id="txBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 手动补记弹窗 -->
+  <div class="modal-backdrop" id="manualModal">
+    <div class="modal">
+      <h3>➕ 手动补记一笔</h3>
+      <form id="manualForm">
+        <div class="form-grid">
+          <div class="form-field">
+            <label>方向</label>
+            <select id="mDir">
+              <option value="expense">支出</option>
+              <option value="income">收入</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>支付渠道</label>
+            <select id="mAcc">
+              <option value="wechat">微信支付</option>
+              <option value="alipay">支付宝</option>
+              <option value="cmb_debit">招行储蓄卡</option>
+              <option value="cmb_unionpay">招行银联卡</option>
+              <option value="cmb_visa">招行Visa卡</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>金额</label>
+            <input type="number" step="0.01" min="0.01" id="mAmt" placeholder="如 38.50" required />
+          </div>
+          <div class="form-field">
+            <label>币种</label>
+            <select id="mCur">
+              <option value="CNY">CNY 人民币</option>
+              <option value="USD">USD 美元</option>
+              <option value="JPY">JPY 日元</option>
+              <option value="HKD">HKD 港币</option>
+              <option value="EUR">EUR 欧元</option>
+            </select>
+          </div>
+          <div class="form-field full">
+            <label>时间</label>
+            <input type="datetime-local" id="mTime" />
+          </div>
+          <div class="form-field">
+            <label>商户 / 对方</label>
+            <input type="text" id="mMerchant" placeholder="如 瑞幸咖啡" required />
+          </div>
+          <div class="form-field">
+            <label>分类（留空自动识别）</label>
+            <input type="text" id="mCat" placeholder="自动识别" />
+          </div>
+          <div class="form-field full">
+            <label>备注</label>
+            <input type="text" id="mDesc" placeholder="可选备注" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-reset" onclick="closeModal('manualModal')">取消</button>
+          <button type="submit" class="btn-action primary">确认入账</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 导入账单文件弹窗 -->
+  <div class="modal-backdrop" id="importModal">
+    <div class="modal">
+      <h3>📤 上传导入官方账单</h3>
+      <form id="importForm">
+        <div class="form-field">
+          <label>选择文件（支持微信/支付宝/招行储蓄卡/信用卡 CSV、XLSX、PDF）</label>
+          <input type="file" id="iFile" accept=".csv,.xlsx,.xlsm,.pdf" required />
+        </div>
+        <div class="form-field">
+          <label>来源类型</label>
+          <select id="iSource">
+            <option value="auto">自动识别（推荐）</option>
+            <option value="wechat">微信支付账单</option>
+            <option value="alipay">支付宝账单</option>
+            <option value="cmb_debit">招行储蓄卡流水</option>
+            <option value="cmb_credit">招行信用卡账单（银联+Visa）</option>
+          </select>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-reset" onclick="closeModal('importModal')">取消</button>
+          <button type="submit" class="btn-action primary" id="iSubmit">开始解析导入</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 限时只读分享弹窗 -->
+  <div class="modal-backdrop" id="shareModal">
+    <div class="modal">
+      <h3>🔗 限时只读分享给别人</h3>
+      <p style="margin:0 0 12px;font-size:12px;color:var(--muted);">
+        仅开启临时只读端口，对方无需装软件/无需开代理即可看图表，无法修改账本；到期或手动关闭后端口立刻停止监听。
+      </p>
+      <div class="form-field">
+        <label>链接有效期</label>
+        <select id="sTtl">
+          <option value="30">30 分钟</option>
+          <option value="60" selected>1 小时（推荐）</option>
+          <option value="180">3 小时</option>
+          <option value="720">12 小时</option>
+        </select>
+      </div>
+      <div class="form-field" style="flex-direction:row;align-items:center;gap:8px;margin-top:4px;">
+        <input type="checkbox" id="sLockPeriod" style="width:auto;" />
+        <label for="sLockPeriod" style="margin:0;cursor:pointer;color:var(--text);">仅允许查看当前选中的账期（锁定日/周/月切换）</label>
+      </div>
+      <div id="shareResultBox" class="share-box" style="display:none;"></div>
+      <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;">
+        <button type="button" class="btn-danger" id="btnShareRevoke">🛑 立即停止所有分享</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn-reset" onclick="closeModal('shareModal')">关闭</button>
+          <button type="button" class="btn-action primary" id="btnShareCreate">生成临时链接</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const COLORS = ["#2563eb", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#14b8a6", "#64748b"];
+    function formatLocalDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    const initParams = new URLSearchParams(window.location.search);
+    const urlToken = initParams.get("token") || "";
+    const urlShareToken = initParams.get("share") || "";
+    const state = {
+      period: "monthly",
+      date: formatLocalDate(new Date()),
+      account: "",
+      direction: "",
+      category: "",
+      q: "",
+      activeTab: "transactions",
+      data: null,
+    };
+
+    function authHeaders(extra = {}) {
+      const h = { ...extra };
+      if (urlToken) h["X-Dashboard-Token"] = urlToken;
+      if (urlShareToken) h["X-Share-Token"] = urlShareToken;
+      return h;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove("show"), 4000);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    function fmtMoney(n) {
+      return "¥" + Number(n || 0).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function initFromURL() {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get("period")) state.period = sp.get("period");
+      if (sp.get("date")) state.date = sp.get("date");
+      if (sp.get("account")) state.account = sp.get("account");
+      if (sp.get("direction")) state.direction = sp.get("direction");
+      if (sp.get("category")) state.category = sp.get("category");
+      if (sp.get("q")) state.q = sp.get("q");
+      document.getElementById("dateInput").value = state.date;
+      document.getElementById("directionFilter").value = state.direction;
+      document.getElementById("searchInput").value = state.q;
+      updatePeriodButtons();
+    }
+
+    function syncURL() {
+      const sp = new URLSearchParams();
+      sp.set("period", state.period);
+      sp.set("date", state.date);
+      if (state.account) sp.set("account", state.account);
+      if (state.direction) sp.set("direction", state.direction);
+      if (state.category) sp.set("category", state.category);
+      if (state.q) sp.set("q", state.q);
+      history.replaceState(null, "", "?" + sp.toString());
+    }
+
+    function updatePeriodButtons() {
+      document.querySelectorAll("#periodSeg button").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.period === state.period);
+      });
+      document.getElementById("dateNav").style.display = state.period === "all" ? "none" : "inline-flex";
+    }
+
+    function shiftDate(delta) {
+      const parts = state.date.split("-").map(Number);
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      if (state.period === "daily") d.setDate(d.getDate() + delta);
+      else if (state.period === "weekly") d.setDate(d.getDate() + delta * 7);
+      else if (state.period === "monthly") {
+        d.setDate(1);
+        d.setMonth(d.getMonth() + delta);
+      }
+      state.date = formatLocalDate(d);
+      document.getElementById("dateInput").value = state.date;
+      loadData();
+    }
+
+    const dataCache = new Map();
+    let activeAbort = null;
+
+    async function loadData(forceRefresh = false) {
+      syncURL();
+      const sp = new URLSearchParams({
+        period: state.period,
+        date: state.date,
+        account: state.account,
+        direction: state.direction,
+        category: state.category,
+        q: state.q,
+      });
+      const cacheKey = sp.toString();
+      if (!forceRefresh && dataCache.has(cacheKey)) {
+        state.data = dataCache.get(cacheKey);
+        render(state.data);
+        return;
+      }
+      if (activeAbort) activeAbort.abort();
+      activeAbort = new AbortController();
+      const rangeEl = document.getElementById("dateRangeLabel");
+      const prevText = rangeEl.textContent;
+      rangeEl.textContent = "加载中...";
+      try {
+        const resp = await fetch("/api/dashboard?" + cacheKey, {
+          headers: authHeaders(),
+          signal: activeAbort.signal,
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          rangeEl.textContent = prevText;
+          showToast(data.error || "加载失败");
+          return;
+        }
+        if (dataCache.size > 40) dataCache.clear();
+        dataCache.set(cacheKey, data);
+        state.data = data;
+        render(data);
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        rangeEl.textContent = prevText;
+        showToast("网络请求异常，请重试");
+      }
+    }
+
+    function render(data) {
+      document.getElementById("pageTitle").textContent = data.title;
+      document.getElementById("dateRangeLabel").textContent =
+        data.start_date && data.end_date ? `统计范围：${data.start_date} ~ ${data.end_date}` : "统计范围：全部历史记录";
+
+      // 只读分享模式 UI 隔离
+      if (data.read_only) {
+        const wb = document.getElementById("workbenchBar");
+        if (wb) wb.style.display = "none";
+        const exTab = document.getElementById("tabExcluded");
+        if (exTab) exTab.style.display = "none";
+        const banner = document.getElementById("readonlyBanner");
+        if (banner) {
+          banner.style.display = "flex";
+          const exp = (data.share_meta && data.share_meta.expires_at) ? ` · 有效期至 ${data.share_meta.expires_at}` : "";
+          document.getElementById("readonlyText").textContent = `👁️ 只读分享视图（仅查看，无法修改账本${exp}）`;
+        }
+        if (data.share_meta && data.share_meta.lock_period) {
+          document.getElementById("periodSeg").style.display = "none";
+          document.getElementById("dateNav").style.display = "none";
+        }
+      }
+
+      const accSel = document.getElementById("accountFilter");
+      if (accSel.options.length <= 1) {
+        data.filter_options.accounts.forEach((a) => {
+          const opt = document.createElement("option");
+          opt.value = a.value;
+          opt.textContent = a.label;
+          accSel.appendChild(opt);
+        });
+      }
+      accSel.value = state.account;
+
+      const catSel = document.getElementById("categoryFilter");
+      const curCat = state.category;
+      catSel.innerHTML = '<option value="">全部分类</option>';
+      data.filter_options.categories.forEach((c) => {
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c;
+        catSel.appendChild(opt);
+      });
+      catSel.value = curCat;
+
+      const k = data.kpis;
+      document.getElementById("kpiExpense").textContent = fmtMoney(k.total_expense);
+      document.getElementById("kpiExpenseMeta").textContent = `${k.expense_count} 笔有效支出`;
+      document.getElementById("kpiIncome").textContent = fmtMoney(k.total_income);
+      document.getElementById("kpiIncomeMeta").textContent = `${k.income_count} 笔有效收入`;
+      const netPrefix = k.net_flow >= 0 ? "+" : "-";
+      document.getElementById("kpiNet").textContent = netPrefix + fmtMoney(Math.abs(k.net_flow));
+      document.getElementById("kpiNetMeta").textContent = `内部转账/还款 ${k.internal_transfer_count} 笔 (¥${k.internal_transfer_total.toLocaleString("zh-CN", {minimumFractionDigits:2})})`;
+      document.getElementById("kpiSmart").textContent = `${k.dedup_merged_count + k.refund_offset_count + k.reconciled_count} 条`;
+      document.getElementById("kpiSmartMeta").textContent = `去重 ${k.dedup_merged_count} · 校准 ${k.reconciled_count} · 全额退款隐藏 ${k.refund_offset_count}`;
+
+      renderTrend(data.daily_trend);
+      renderExpenseDonut(data.expense_by_category, k.total_expense);
+      renderBars("channelContainer", data.expense_by_account, "#2563eb");
+      renderBars("incomeCatContainer", data.income_by_category, "#10b981");
+      renderFx(data.fx_transactions);
+
+      document.getElementById("tabTx").textContent = `有效收支明细 (${data.transactions.length})`;
+      document.getElementById("tabInternal").textContent = `内部转账 / 还款 (${data.internal_transfers.length})`;
+      document.getElementById("tabExcluded").textContent = `已去重 / 全额退款抵消 (${data.excluded_records.length})`;
+      renderTable();
+    }
+
+    function renderExpenseDonut(items, total) {
+      const box = document.getElementById("expenseCatContainer");
+      if (!items.length || total <= 0) {
+        box.innerHTML = '<div class="empty">当前条件下暂无支出记录</div>';
+        return;
+      }
+      const r = 64, cx = 85, cy = 85, circ = 2 * Math.PI * r;
+      let offset = 0;
+      const slices = items.map((it, i) => {
+        const len = (it.amount / total) * circ;
+        const color = COLORS[i % COLORS.length];
+        const seg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="24"
+          stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${-offset}"
+          style="cursor:pointer" onclick="toggleCategory('${it.name.replace(/'/g, "\\'")}')" />`;
+        offset += len;
+        return seg;
+      }).join("");
+
+      const legend = items.map((it, i) => {
+        const color = COLORS[i % COLORS.length];
+        const activeStyle = state.category === it.name ? "background:#eff6ff;font-weight:600;" : "";
+        return `<div class="legend-item" style="${activeStyle}" onclick="toggleCategory('${it.name.replace(/'/g, "\\'")}')">
+          <div class="legend-left"><span class="dot" style="background:${color}"></span><span>${it.name} (${it.count}笔)</span></div>
+          <div><strong>${fmtMoney(it.amount)}</strong> <span style="color:var(--muted);font-size:12px;">${it.pct}%</span></div>
+        </div>`;
+      }).join("");
+
+      box.innerHTML = `<div class="donut-wrap">
+        <svg class="donut-svg" viewBox="0 0 170 170">
+          <g transform="rotate(-90 85 85)">${slices}</g>
+          <text x="85" y="81" text-anchor="middle" font-size="11" fill="#6b7280">总支出</text>
+          <text x="85" y="100" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">${fmtMoney(total)}</text>
+        </svg>
+        <div class="legend">${legend}</div>
+      </div>`;
+    }
+
+    function toggleCategory(cat) {
+      state.category = state.category === cat ? "" : cat;
+      loadData();
+    }
+
+    function renderBars(elId, items, defaultColor) {
+      const box = document.getElementById(elId);
+      if (!items.length) {
+        box.innerHTML = '<div class="empty">暂无数据</div>';
+        return;
+      }
+      box.innerHTML = '<div class="bar-list">' + items.map((it, i) => `
+        <div class="bar-row">
+          <div class="bar-head">
+            <span>${it.name} <span style="color:var(--muted);font-size:12px;">(${it.count}笔)</span></span>
+            <span><strong>${fmtMoney(it.amount)}</strong> <span style="color:var(--muted);font-size:12px;">${it.pct}%</span></span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${Math.max(it.pct, 2)}%;background:${defaultColor || COLORS[i % COLORS.length]}"></div>
+          </div>
+        </div>
+      `).join("") + "</div>";
+    }
+
+    function renderTrend(days) {
+      const box = document.getElementById("trendContainer");
+      if (!days.length) {
+        box.innerHTML = '<div class="empty">暂无趋势数据</div>';
+        return;
+      }
+      const w = Math.max(600, days.length * 28);
+      const h = 210, padL = 48, padR = 16, padT = 18, padB = 30;
+      const maxVal = Math.max(10, ...days.map((d) => Math.max(d.expense, d.income)));
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const step = plotW / days.length;
+      const barW = Math.max(4, Math.min(12, step * 0.34));
+
+      const gridLines = [0, 0.25, 0.5, 0.75, 1].map((p) => {
+        const y = padT + plotH * (1 - p);
+        const val = (maxVal * p).toFixed(0);
+        return `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#f1f5f9" />
+          <text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="#9ca3af">${val}</text>`;
+      }).join("");
+
+      const bars = days.map((d, i) => {
+        const cx = padL + i * step + step / 2;
+        const expH = (d.expense / maxVal) * plotH;
+        const incH = (d.income / maxVal) * plotH;
+        const showLabel = days.length <= 15 || i % Math.ceil(days.length / 12) === 0 || i === days.length - 1;
+        return `
+          <g>
+            <title>${d.date}\n支出：${fmtMoney(d.expense)}\n收入：${fmtMoney(d.income)}</title>
+            ${d.expense > 0 ? `<rect x="${cx - barW - 1}" y="${padT + plotH - expH}" width="${barW}" height="${expH}" rx="2" fill="#ef4444" opacity="0.88" />` : ""}
+            ${d.income > 0 ? `<rect x="${cx + 1}" y="${padT + plotH - incH}" width="${barW}" height="${incH}" rx="2" fill="#10b981" opacity="0.88" />` : ""}
+            ${showLabel ? `<text x="${cx}" y="${h - 10}" text-anchor="middle" font-size="10" fill="#6b7280">${d.label}</text>` : ""}
+          </g>`;
+      }).join("");
+
+      box.innerHTML = `<svg class="trend-svg" viewBox="0 0 ${w} ${h}">${gridLines}${bars}</svg>`;
+    }
+
+    function renderFx(items) {
+      const sec = document.getElementById("fxSection");
+      const tbody = document.getElementById("fxBody");
+      if (!items.length) { sec.style.display = "none"; return; }
+      sec.style.display = "block";
+      tbody.innerHTML = items.map((t) => `
+        <tr>
+          <td>${t.tx_time.slice(0, 16)}</td>
+          <td>${t.merchant}</td>
+          <td>${t.original_currency} ${Number(t.original_amount).toLocaleString("zh-CN", {minimumFractionDigits:2})}</td>
+          <td class="amt-exp">${fmtMoney(t.amount_cny)}</td>
+          <td>${Number(t.fx_rate).toFixed(4)}</td>
+          <td><span class="badge ${t.fx_is_estimated ? "est" : "actual"}">${t.fx_is_estimated ? "估算汇率" : "账单实入账"}</span></td>
+        </tr>
+      `).join("");
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("txBody");
+      if (!state.data) return;
+      let list = state.data.transactions;
+      if (state.activeTab === "internal") list = state.data.internal_transfers;
+      else if (state.activeTab === "excluded") list = state.data.excluded_records;
+
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty">暂无记录</td></tr>';
+        return;
+      }
+
+      const statusLabels = {
+        merged_duplicate: '<span class="badge dedup">跨渠道重复已合并</span>',
+        reconciled_by_file: '<span class="badge actual">已被官方账单校准</span>',
+        refund_offset: '<span class="badge refund">全额退款已抵消</span>',
+      };
+
+      tbody.innerHTML = list.map((t) => {
+        const sign = t.direction === "expense" ? "-" : (t.direction === "income" ? "+" : "");
+        const amtCls = t.direction === "expense" ? "amt-exp" : (t.direction === "income" ? "amt-inc" : "");
+        const channel = t.linked_account_label
+          ? `${t.account_label} <span style="color:var(--muted);font-size:11px;">(扣${t.linked_account_label})</span>`
+          : t.account_label;
+        const fxHint = t.original_currency !== "CNY" ? ` (${t.original_currency} ${t.original_amount})` : "";
+        const statusTag = statusLabels[t.dedup_status] || "";
+        return `<tr>
+          <td>${t.tx_time.slice(0, 16)}</td>
+          <td><strong>${t.merchant || "-"}</strong></td>
+          <td><span class="badge">${t.category}</span></td>
+          <td>${channel}</td>
+          <td class="${amtCls}">${sign}${fmtMoney(t.amount_cny)}${fxHint}</td>
+          <td class="desc-cell">${statusTag} ${t.description || ""}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    // --- 工作台按钮事件 ---
+    document.getElementById("btnRefresh").addEventListener("click", () => {
+      dataCache.clear();
+      loadData(true).then(() => showToast("数据已刷新"));
+    });
+
+    document.getElementById("btnSyncMail").addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = "⏳ 正在拉取邮箱账单...";
+      try {
+        const resp = await fetch("/api/actions/sync-mail", { method: "POST", headers: authHeaders() });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "同步失败");
+        showToast(`${data.message}（去重 ${data.merged_cross_channel} · 退款隐藏 ${data.refund_offset}）`);
+        dataCache.clear();
+        await loadData(true);
+      } catch (err) {
+        showToast("同步异常：" + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🔄 立即同步邮箱账单";
+      }
+    });
+
+    document.getElementById("btnManual").addEventListener("click", () => {
+      const now = new Date();
+      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+      document.getElementById("mTime").value = now.toISOString().slice(0, 16);
+      openModal("manualModal");
+    });
+
+    document.getElementById("manualForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = {
+        direction: document.getElementById("mDir").value,
+        account: document.getElementById("mAcc").value,
+        original_amount: parseFloat(document.getElementById("mAmt").value),
+        original_currency: document.getElementById("mCur").value,
+        tx_time: document.getElementById("mTime").value,
+        merchant: document.getElementById("mMerchant").value,
+        category: document.getElementById("mCat").value,
+        description: document.getElementById("mDesc").value,
+      };
+      const resp = await fetch("/api/actions/manual-tx", {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify(body),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        showToast(data.error || "补记失败");
+        return;
+      }
+      closeModal("manualModal");
+      document.getElementById("manualForm").reset();
+      showToast(`已入账：${fmtMoney(data.amount_cny)}（${data.category}）`);
+      dataCache.clear();
+      await loadData(true);
+    });
+
+    document.getElementById("btnImport").addEventListener("click", () => openModal("importModal"));
+
+    async function refreshShareStatus() {
+      const box = document.getElementById("shareResultBox");
+      try {
+        const resp = await fetch("/api/actions/share-status", { headers: authHeaders() });
+        const st = await resp.json();
+        if (st.active_count > 0 && st.shares && st.shares.length) {
+          const latest = st.shares[st.shares.length - 1];
+          box.style.display = "block";
+          box.innerHTML = `
+            <div style="font-weight:600;color:#065f46;margin-bottom:6px;">✅ 限时只读分享运行中（剩余约 ${latest.remaining_minutes} 分钟，至 ${latest.expires_at}）</div>
+            <div style="margin-bottom:8px;user-select:all;color:#1d4ed8;">${latest.share_url}</div>
+            <button type="button" class="btn-action" style="padding:5px 10px;font-size:12px;" onclick="copyShareUrl('${latest.share_url.replace(/'/g, "\\'")}')">📋 复制分享链接</button>
+          `;
+        } else {
+          box.style.display = "block";
+          box.innerHTML = '<div style="color:var(--muted);">当前无活跃分享，公网只读端口处于关闭状态（0 暴露）。</div>';
+        }
+      } catch (e) {
+        box.style.display = "none";
+      }
+    }
+
+    function copyShareUrl(url) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => showToast("分享链接已复制！")).catch(() => showToast("请长按上方链接复制"));
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("分享链接已复制！");
+      }
+    }
+
+    document.getElementById("btnShare").addEventListener("click", () => {
+      openModal("shareModal");
+      refreshShareStatus();
+    });
+
+    document.getElementById("btnShareCreate").addEventListener("click", async () => {
+      const btn = document.getElementById("btnShareCreate");
+      btn.disabled = true;
+      btn.textContent = "生成中...";
+      try {
+        const resp = await fetch("/api/actions/share-create", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            ttl_minutes: parseInt(document.getElementById("sTtl").value, 10),
+            period: state.period,
+            date: state.date,
+            lock_period: document.getElementById("sLockPeriod").checked,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "生成失败");
+        showToast(`已开启限时只读分享（${data.ttl_minutes} 分钟后自动关闭）`);
+        await refreshShareStatus();
+      } catch (err) {
+        showToast("生成失败：" + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "生成临时链接";
+      }
+    });
+
+    document.getElementById("btnShareRevoke").addEventListener("click", async () => {
+      const resp = await fetch("/api/actions/share-revoke", { method: "POST", headers: authHeaders() });
+      const data = await resp.json();
+      if (!resp.ok) { showToast(data.error || "关闭失败"); return; }
+      showToast(`已关闭 ${data.revoked_count} 个分享并停止公网监听`);
+      await refreshShareStatus();
+    });
+
+    document.getElementById("importForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById("iFile");
+      if (!fileInput.files.length) return;
+      const file = fileInput.files[0];
+      const btn = document.getElementById("iSubmit");
+      btn.disabled = true;
+      btn.textContent = "解析导入中...";
+      try {
+        const buf = await file.arrayBuffer();
+        let binary = "";
+        const bytes = new Uint8Array(buf);
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        const b64 = btoa(binary);
+        const resp = await fetch("/api/actions/import-file", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            filename: file.name,
+            source_hint: document.getElementById("iSource").value,
+            content_base64: b64,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "导入失败");
+        closeModal("importModal");
+        document.getElementById("importForm").reset();
+        showToast(`导入成功(${data.parser_type})：新增 ${data.inserted} 笔，跳过重复 ${data.skipped} 笔，去重 ${data.merged_cross_channel} 笔`);
+        dataCache.clear();
+        await loadData(true);
+      } catch (err) {
+        showToast("导入失败：" + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "开始解析导入";
+      }
+    });
+
+    // --- 周期与筛选事件 ---
+    document.querySelectorAll("#periodSeg button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.period = btn.dataset.period;
+        updatePeriodButtons();
+        loadData();
+      });
+    });
+    document.getElementById("prevBtn").addEventListener("click", () => shiftDate(-1));
+    document.getElementById("nextBtn").addEventListener("click", () => shiftDate(1));
+    document.getElementById("todayBtn").addEventListener("click", () => {
+      state.date = formatLocalDate(new Date());
+      document.getElementById("dateInput").value = state.date;
+      loadData();
+    });
+    document.getElementById("dateInput").addEventListener("change", (e) => {
+      if (e.target.value) { state.date = e.target.value; loadData(); }
+    });
+    document.getElementById("accountFilter").addEventListener("change", (e) => { state.account = e.target.value; loadData(); });
+    document.getElementById("directionFilter").addEventListener("change", (e) => { state.direction = e.target.value; loadData(); });
+    document.getElementById("categoryFilter").addEventListener("change", (e) => { state.category = e.target.value; loadData(); });
+    let searchTimer = null;
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { state.q = e.target.value.trim(); loadData(); }, 250);
+    });
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      state.account = ""; state.direction = ""; state.category = ""; state.q = "";
+      document.getElementById("accountFilter").value = "";
+      document.getElementById("directionFilter").value = "";
+      document.getElementById("categoryFilter").value = "";
+      document.getElementById("searchInput").value = "";
+      loadData();
+    });
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.activeTab = btn.dataset.tab;
+        renderTable();
+      });
+    });
+
+    initFromURL();
+    loadData();
+  </script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# 个人隐私配置与真实账本数据（严禁上传）
+config.yaml
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+.env
+.env.*
+
+# Python 缓存与虚拟环境
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# 临时文件与系统文件
+*.log
+*.tar.gz
+*.zip
+.DS_Store
+Thumbs.db

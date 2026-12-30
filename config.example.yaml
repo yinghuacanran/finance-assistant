@@ -1,0 +1,104 @@
+# 个人财务管理助手配置模板
+# 复制为 config.yaml 并填入你自己的配置（config.yaml 已在 .gitignore 中排除，不会提交到 GitHub）
+
+database:
+  path: data/finance.db
+
+# 账户尾号配置（仅用于区分三张招行卡 & 微信/支付宝绑卡精准去重）
+accounts:
+  cmb_debit_last4: "1234"
+  cmb_unionpay_last4: "6688"
+  cmb_visa_last4: "8899"
+
+rules:
+  categories_path: rules/categories.yaml
+
+# 外币折算配置（官方账单自带实入账金额时优先使用账单实入账；实时通知/固定订阅先按汇率估算）
+fx:
+  enable_online_lookup: false
+  online_api_url: "https://open.er-api.com/v6/latest/{currency}"
+  fallback_rates_to_cny:
+    CNY: 1.0
+    USD: 7.25
+    EUR: 7.85
+    GBP: 9.20
+    HKD: 0.93
+    JPY: 0.048
+    SGD: 5.40
+    AUD: 4.75
+    CAD: 5.20
+    KRW: 0.0052
+
+# 多渠道通知配置
+notify:
+  channel: "qq_onebot"          # 可选: qq_onebot / qq_official / pushplus / serverchan / wecom
+  brief_push: true              # true=推送精简汇总+看板链接，false=推送完整文本账单
+
+  # 1. QQ 机器人（OneBot v11：兼容 NapCatQQ / LLOneBot / Lagrange）
+  qq_onebot:
+    api_base: "http://127.0.0.1:3000"
+    access_token: "change-me-onebot-token"
+    target_type: "private"      # private (私聊QQ号) 或 group (QQ群号)
+    target_id: "1000000001"
+
+  # 2. QQ 官方开放平台机器人（q.qq.com）
+  qq_official:
+    app_id: ""
+    client_secret: ""
+    target_type: "c2c"
+    target_id: ""
+    sandbox: false
+
+  # 3. PushPlus（个人微信接收）
+  pushplus:
+    token: ""
+
+  # 4. Server酱（个人微信接收）
+  serverchan:
+    sendkey: ""
+
+  # 5. 企业微信群机器人
+  wecom:
+    webhook_url: ""
+    mentioned_list: []
+
+server:
+  host: "127.0.0.1"             # 配合 WireGuard 私网时改为私网地址（如 203.0.113.1），公网 0 暴露
+  port: 8765
+  ingest_token: "change-me-ingest-token"
+  public_url: "http://127.0.0.1:8765"
+  dashboard_token: "change-me-strong-dashboard-token"
+  # 限时只读分享服务（平时不监听，点击“限时分享”后才临时拉起，到期自动关闭）
+  share_bind_host: "0.0.0.0"
+  share_port: 8766
+  share_public_url: "http://your-server-ip:8766"
+
+# QQ 邮箱 IMAP 自动拉取招行信用卡电子账单（用于月末自动对账 & Visa 汇率校准）
+imap:
+  enabled: false
+  host: "imap.qq.com"
+  port: 993
+  username: "your-qq@qq.com"
+  auth_code: "your-imap-auth-code"
+  folder: "INBOX"
+
+# 全自动常驻模式 (python run.py daemon) 定时计划
+schedule:
+  imap_sync_time: "08:30"
+  imap_poll_seconds: 180
+  daily_time: "21:30"
+  daily_only_if_expense: true   # true=仅当日有真实消费才推日报，无消费不打扰
+  weekly_weekday: 6             # 6 = 周日
+  weekly_time: "21:40"
+  monthly_day: 1
+  monthly_time: "09:00"
+
+# 每月固定周期订阅（自动折算人民币入账，后续出账单时按实入账金额自动校准）
+recurring:
+  - name: "Example Subscription"
+    account: "cmb_visa"
+    card_last4: "8899"
+    day_of_month: 15
+    original_currency: "USD"
+    original_amount: 19.99
+    category: "数字订阅"
